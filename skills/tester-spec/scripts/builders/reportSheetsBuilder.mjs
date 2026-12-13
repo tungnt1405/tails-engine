@@ -66,7 +66,9 @@ export function buildTestReportSheet(normalizedInput, testSheetModels) {
   rowHeights.set(6, 22);
   rowHeights.set(7, 22);
 
-  const reportTitle = `${normalizedInput.testLevel || 'Integration Test'} Report`;
+  const reportTitle = normalizedInput.testLevel
+    ? `${normalizedInput.testLevel} Report`
+    : 'Test Report';
   setMergedBox(cells, merges, 1, 1, 1, totalColumns, reportTitle, 'reportTitle');
 
   // Row 3: Project Name | Project Manager

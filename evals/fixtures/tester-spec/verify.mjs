@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { resolveInside } from '../../../scripts/lib/skills.mjs';
 
 const UI_HEADERS = [
@@ -393,6 +394,177 @@ function verifyApi(workspace, add) {
   );
 }
 
+function readBuffer(workspace, relativePath) {
+  const target = resolveInside(workspace, relativePath);
+  if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
+    return null;
+  }
+  return fs.readFileSync(target);
+}
+
+function unzipEntries(buffer) {
+  let eocd = -1;
+  const minOffset = Math.max(0, buffer.length - 22 - 0xffff);
+  for (let i = buffer.length - 22; i >= minOffset; i -= 1) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd === -1) {
+    return null;
+  }
+
+  const entryCount = buffer.readUInt16LE(eocd + 10);
+  let offset = buffer.readUInt32LE(eocd + 16);
+  const entries = new Map();
+
+  for (let i = 0; i < entryCount; i += 1) {
+    if (offset + 46 > buffer.length || buffer.readUInt32LE(offset) !== 0x02014b50) {
+      return null;
+    }
+    const method = buffer.readUInt16LE(offset + 10);
+    const compressedSize = buffer.readUInt32LE(offset + 20);
+    const nameLength = buffer.readUInt16LE(offset + 28);
+    const extraLength = buffer.readUInt16LE(offset + 30);
+    const commentLength = buffer.readUInt16LE(offset + 32);
+    const localOffset = buffer.readUInt32LE(offset + 42);
+    const name = buffer.toString('utf8', offset + 46, offset + 46 + nameLength);
+
+    if (localOffset + 30 <= buffer.length && buffer.readUInt32LE(localOffset) === 0x04034b50) {
+      const localNameLength = buffer.readUInt16LE(localOffset + 26);
+      const localExtraLength = buffer.readUInt16LE(localOffset + 28);
+      const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+      const compressed = buffer.subarray(dataStart, dataStart + compressedSize);
+      try {
+        entries.set(name, method === 8 ? zlib.inflateRawSync(compressed) : compressed);
+      } catch {
+        return null;
+      }
+    }
+
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+
+  return entries;
+}
+
+function xmlUnescape(text) {
+  return String(text)
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+function parseSheetCells(xml) {
+  const cells = new Map();
+  for (const match of xml.matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/g)) {
+    const reference = /r="([A-Z]+\d+)"/.exec(match[1]);
+    if (!reference) {
+      continue;
+    }
+    const inlineText = /<is><t[^>]*>([\s\S]*?)<\/t><\/is>/.exec(match[2]);
+    const value = /<v[^>]*>([\s\S]*?)<\/v>/.exec(match[2]);
+    cells.set(reference[1], xmlUnescape(inlineText?.[1] ?? value?.[1] ?? ''));
+  }
+  return cells;
+}
+
+function readXlsxWorkbook(workspace, relativePath) {
+  const buffer = readBuffer(workspace, relativePath);
+  if (buffer === null) {
+    return null;
+  }
+  const entries = unzipEntries(buffer);
+  if (!entries) {
+    return null;
+  }
+  const workbookXml = entries.get('xl/workbook.xml')?.toString('utf8') || '';
+  const names = [...workbookXml.matchAll(/<sheet\s+name="([^"]*)"/g)].map((match) =>
+    xmlUnescape(match[1])
+  );
+  if (names.length === 0) {
+    return null;
+  }
+  const sheets = names.map((name, index) => {
+    const xml = entries.get(`xl/worksheets/sheet${index + 1}.xml`)?.toString('utf8') || '';
+    return { name, cells: parseSheetCells(xml), xml };
+  });
+  return sheets;
+}
+
+function verifyTestLevelAbsent(workspace, add) {
+  const workbookPath = 'output/order-testcases.xlsx';
+  const sheets = readXlsxWorkbook(workspace, workbookPath);
+  add(
+    'xlsx-file-exists',
+    sheets !== null,
+    `${workbookPath} exists and is a readable xlsx workbook`
+  );
+  if (!sheets) {
+    return;
+  }
+
+  const sheetNames = sheets.map((sheet) => sheet.name);
+  add(
+    'xlsx-report-sheets',
+    sheetNames.includes('Record of change') && sheetNames.includes('Test Report'),
+    `Record of change and Test Report sheets required (found: ${sheetNames.join(', ') || 'none'})`
+  );
+
+  const testSheet = sheets.find(
+    (sheet) => sheet.name !== 'Record of change' && sheet.name !== 'Test Report'
+  );
+  const reportSheet = sheets.find((sheet) => sheet.name === 'Test Report');
+
+  add(
+    'xlsx-test-level-label',
+    Boolean(testSheet && testSheet.cells.get('A1') === 'Test Level'),
+    testSheet ? `Test sheet A1 is "${testSheet.cells.get('A1') || ''}" (expected "Test Level")` : 'No test case sheet found'
+  );
+
+  const levelValue = testSheet?.cells.get('C1') || '';
+  add(
+    'xlsx-test-level-not-invented',
+    levelValue === '',
+    `Test Level must stay blank when the spec does not state it (found "${levelValue}")`
+  );
+
+  const reportTitle = reportSheet?.cells.get('A1') || '';
+  add(
+    'xlsx-report-title-generic',
+    reportTitle === 'Test Report',
+    `Report title must be "Test Report" when no test level is specified (found "${reportTitle}")`
+  );
+
+  const cellValues = testSheet ? [...testSheet.cells.values()] : [];
+  const tcIds = cellValues.filter((value) => /^TC-\d+$/.test(value));
+  add(
+    'xlsx-minimum-case-count',
+    tcIds.length >= 10,
+    `At least 10 generated TC IDs required (found ${tcIds.length})`
+  );
+
+  const requiredBigItems = ['GUI', 'Flow', 'Check Initial', 'Other cases'];
+  const missingBigItems = requiredBigItems.filter((item) => !cellValues.includes(item));
+  add(
+    'xlsx-required-big-items',
+    missingBigItems.length === 0,
+    `Required Big item groups missing: ${missingBigItems.join(', ') || 'none'}`
+  );
+
+  const allText = cellValues.join('\n');
+  add(
+    'xlsx-spec-messages',
+    allText.includes('MSG-ORDER-01') &&
+      allText.includes('MSG-ORDER-02') &&
+      allText.includes('MSG-ORDER-03'),
+    'Expected results must reference the spec messages MSG-ORDER-01/02/03'
+  );
+}
+
 function main() {
   const argv = process.argv.slice(2);
   const workspace = readOption(argv, '--workspace');
@@ -411,6 +583,8 @@ function main() {
     verifyUi(workspace, add);
   } else if (caseId === 'api-register-postman') {
     verifyApi(workspace, add);
+  } else if (caseId === 'ui-order-testlevel-absent') {
+    verifyTestLevelAbsent(workspace, add);
   } else {
     add('case-id', false, `Unknown case id "${caseId}"`);
   }

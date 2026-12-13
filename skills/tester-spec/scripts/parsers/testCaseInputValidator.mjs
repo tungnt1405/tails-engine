@@ -36,7 +36,9 @@ function normalizeWorkbookPayload(rawPayload) {
   const defaultReviewDate = stringOrEmpty(rawPayload.reviewDate);
   const defaultTestLevel = stringOrEmpty(rawPayload.testLevel);
   const defaultTestEnvironment = stringOrEmpty(rawPayload.testEnvironment);
-  const browserEnvironments = Array.isArray(rawPayload.browsers) && rawPayload.browsers.length > 0
+  const defaultSheetType = stringOrEmpty(rawPayload.sheetType).toLowerCase();
+  const hasExplicitBrowsers = Array.isArray(rawPayload.browsers) && rawPayload.browsers.length > 0;
+  const browserEnvironments = hasExplicitBrowsers
     ? rawPayload.browsers.map(stringOrEmpty)
     : DEFAULT_BROWSER_ENVIRONMENTS;
 
@@ -48,6 +50,8 @@ function normalizeWorkbookPayload(rawPayload) {
       defaultReviewDate,
       defaultTestLevel,
       defaultTestEnvironment,
+      defaultSheetType,
+      hasExplicitBrowsers,
       browserEnvironments
     })
   );
@@ -57,7 +61,7 @@ function normalizeWorkbookPayload(rawPayload) {
     executedDate: defaultExecutedDate,
     reviewer: defaultReviewer,
     approver: stringOrEmpty(rawPayload.approver),
-    testLevel: defaultTestLevel || (normalizedSheets[0]?.testLevel || 'Integration Test'),
+    testLevel: defaultTestLevel || (normalizedSheets[0]?.testLevel || ''),
     projectName: stringOrEmpty(rawPayload.projectName),
     projectManager: stringOrEmpty(rawPayload.projectManager),
     changeHistory: Array.isArray(rawPayload.changeHistory) ? rawPayload.changeHistory : [],
@@ -83,19 +87,31 @@ function normalizeSingleSheet(rawSheet, sheetIndex, defaults) {
     ? rawSheet.functionCases.map((rawCase) => normalizeSingleTestCase(rawCase, screenFunction))
     : [];
 
-  const requestedType = stringOrEmpty(rawSheet.sheetType).toLowerCase();
-  const sheetType = requestedType === 'api' || (requestedType === '' && apiCases.length > 0 && guiCases.length === 0 && functionCases.length === 0)
-    ? 'api'
-    : 'ui';
+  const requestedType = stringOrEmpty(rawSheet.sheetType).toLowerCase() || defaults.defaultSheetType;
+  const requestedLayout = stringOrEmpty(rawSheet.layoutType).toLowerCase();
+  let layoutType;
+  if (requestedLayout === 'api' || requestedLayout === 'ui') {
+    layoutType = requestedLayout;
+  } else if (requestedType === 'api') {
+    layoutType = 'api';
+  } else if (requestedType === 'ui') {
+    layoutType = 'ui';
+  } else if (apiCases.length > 0 && guiCases.length === 0 && functionCases.length === 0) {
+    layoutType = 'api';
+  } else {
+    layoutType = 'ui';
+  }
+  const sheetType = requestedType || layoutType;
 
-  if (sheetType === 'api' && apiCases.length === 0) {
+  if (layoutType === 'api' && apiCases.length === 0) {
     throw new Error(`API Sheet "${sheetName}" must contain at least one case in "apiCases".`);
   }
-  if (sheetType === 'ui' && guiCases.length === 0 && functionCases.length === 0) {
+  if (layoutType === 'ui' && guiCases.length === 0 && functionCases.length === 0) {
     throw new Error(`Sheet "${sheetName}" must contain at least one case in "guiCases" or "functionCases".`);
   }
 
-  const browsers = Array.isArray(rawSheet.browsers) && rawSheet.browsers.length > 0
+  const sheetHasExplicitBrowsers = Array.isArray(rawSheet.browsers) && rawSheet.browsers.length > 0;
+  const browsers = sheetHasExplicitBrowsers
     ? rawSheet.browsers.map(stringOrEmpty)
     : defaults.browserEnvironments;
 
@@ -103,11 +119,17 @@ function normalizeSingleSheet(rawSheet, sheetIndex, defaults) {
   const createDate = stringOrEmpty(rawSheet.createDate) || stringOrEmpty(rawSheet.executedDate) || defaults.defaultExecutedDate;
   const reviewer = stringOrEmpty(rawSheet.reviewer) || defaults.defaultReviewer;
   const reviewDate = stringOrEmpty(rawSheet.reviewDate) || defaults.defaultReviewDate;
-  const testLevel = stringOrEmpty(rawSheet.testLevel) || defaults.defaultTestLevel || (sheetType === 'api' ? 'Integration Test' : 'System Test');
-  const testEnvironment = stringOrEmpty(rawSheet.testEnvironment) || defaults.defaultTestEnvironment || (sheetType === 'api' ? 'Postman' : browsers.join(', '));
+  const testLevel = stringOrEmpty(rawSheet.testLevel) || defaults.defaultTestLevel;
+  const testEnvironment =
+    stringOrEmpty(rawSheet.testEnvironment) ||
+    defaults.defaultTestEnvironment ||
+    ((sheetHasExplicitBrowsers || defaults.hasExplicitBrowsers) && layoutType === 'ui'
+      ? browsers.join(', ')
+      : '');
 
   return {
     sheetType,
+    layoutType,
     sheetName,
     moduleName,
     screenFunction,

@@ -33,7 +33,7 @@ Thiết kế bộ QA test case bám sát tài liệu đặc tả (**Document-Fir
    - **Vòng đời màn hình:** `GUI` → `Flow` → `Check Initial` → từng control UI → `Check màn hình ảnh hưởng` → `Other cases` (`Keyboard`, `Multi click`, `Network`).
    - **Nhánh theo control:** Tách `Event`, `Valid`, `Invalid` theo [references/bva-and-control-checklists.md](references/bva-and-control-checklists.md).
    - **Biên dữ liệu & An toàn:** `< min`, `= min`, `= max`, `> max`, blank, `space-only`, `space` đầu/cuối, `copy/paste`, trùng dữ liệu, `<HTML>` / `<Script>` / emoji.
-3. **Tạo JSON & xuất file:** Dùng cấu trúc theo `"$SKILL_DIR/templates/sample-testcase-input.json"` (bỏ qua `executedDate`/`createDate` ở root để script tự điền ngày hiện tại `YYYY/MM/DD`). **Luôn xuất bằng script**, không tự viết tay CSV/XLSX:
+3. **Tạo JSON & xuất file:** Dùng cấu trúc theo `"$SKILL_DIR/templates/sample-testcase-input.json"`, nhưng chỉ điền metadata có trong đặc tả/yêu cầu. Bỏ qua `executedDate`/`createDate` ở root để script tự điền ngày hiện tại `YYYY/MM/DD`; bỏ qua `testLevel`/`testEnvironment` của file mẫu nếu đặc tả không nêu — để trống, report sẽ dùng tiêu đề `Test Report`. Không tự đặt mặc định `System Test`/`Integration Test`. **Luôn xuất bằng script**, không tự viết tay CSV/XLSX:
    ```bash
    node "$SKILL_DIR/scripts/generateTestCaseFile.mjs" -f ./cases.json -o ./out.csv
    ```
@@ -46,7 +46,7 @@ Thiết kế bộ QA test case bám sát tài liệu đặc tả (**Document-Fir
 
 1. **Phân tích API Contract:** Method, URL, Auth/Session/CSRF, Headers, Params/Body schema, Validation/Business rules, mã lỗi (`400`, `401`, `403`, `404`, `405`, `422`, `500`).
 2. **Phủ đủ 7 nhóm tối thiểu:** `FUNC-SUCCESS` (`N`), `METHOD` (`A`), `AUTH` (`A`), `HEADER` (`A`), `VALID` (`A`/`B`), `NOTFOUND`/`BIZ` (`A`), `SEC` & `SERVER` (`A`).
-3. **Xuất Sheet API, Postman & đối soát `ReqID`:**
+3. **Xuất Sheet API, Postman & đối soát `ReqID`:** Collection PHẢI có ít nhất 2 folder theo chuẩn `00. Auth/Setup`, `01..N. <Resource> REST API`, `Security Tests` (không gom mọi request vào một folder duy nhất).
    ```bash
    node "$SKILL_DIR/scripts/generateTestCaseFile.mjs" -f ./api-cases.json -t xlsx -r -o ./api-testcases.xlsx
    node "$SKILL_DIR/scripts/generatePostmanFiles.mjs" -f ./postman-spec.json -d ./postman

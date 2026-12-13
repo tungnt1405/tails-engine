@@ -88,7 +88,7 @@ For each case in `evals/cases/<skill-name>.json`:
    - `neutral`: `treatment.passed === baseline.passed` and all checks pass (`passed === total`)
    - `both-fail`: `treatment.passed === baseline.passed` and `passed < total`
    - `regressed`: `treatment.passed < baseline.passed`
-5. `scripts/run-evals.mjs` exits `0` unless any case is `regressed` or a runner/verifier infrastructure error occurs (exit `1`).
+5. `scripts/run-evals.mjs` exits `0` only when the aggregate treatment score is **> 90%** and **higher than baseline**, and no case is `regressed` (exit `1` otherwise). Per-case verdicts remain `improved`, `neutral`, `both-fail`, or `regressed`.
 
 > Some skills ship an optional runner wrapper (e.g. `run-agent.mjs`) that injects the mounted skill into the agent's context. Pass it via `--runner "node $PWD/evals/fixtures/<skill>/run-agent.mjs"`.
 
@@ -216,5 +216,5 @@ When adding a new skill `skills/<name>/` (or adding cases to an existing skill):
    ```bash
    node scripts/run-evals.mjs --skill <name> --run --runner "<cli-runner>"
    ```
-   Aim for `improved` (or `neutral` if baseline already passes, though `improved` proves the skill adds real value).
+   The run is only green when aggregate treatment is > 90% and beats baseline. A `neutral` case is allowed individually, but the suite as a whole must prove the skill adds value.
 6. **Record rejected experiments** in [skill-impact.md](./skill-impact.md) if a proposed skill or description change is rejected based on eval results, so future contributors avoid repeating failed approaches.

@@ -15,7 +15,7 @@ Mỗi sheet tương ứng với **01 màn hình hoặc 01 chức năng lớn** (
 Dùng chung cho cả sheet UI/Màn hình và sheet API để tóm tắt thông tin kiểm thử và tự động thống kê tiến độ theo vòng test (`Round 1`, `Round 2`):
 
 - **Dòng 1–4 (Thông tin chung, nền nhãn `#FFDEEAF6`, giá trị nền trắng):**
-  - Dòng 1: `Test Level` (`System Test` / `Integration Test`) | `Function/Module` (tên module / màn hình / endpoint)
+  - Dòng 1: `Test Level` (`System Test` / `Integration Test` / giá trị đặc tả nêu) | `Function/Module` (tên module / màn hình / endpoint). Chỉ điền `Test Level`/`Test environment` khi đặc tả hoặc người dùng nêu rõ; nếu không, để trống — report dùng tiêu đề `Test Report` thay vì tự suy đoán level.
   - Dòng 2: `Creator` (người tạo) | `Create date` (`YYYY/MM/DD`)
   - Dòng 3: `Reviewer` (người review) | `Review date` (`YYYY/MM/DD`)
   - Dòng 4: `Test environment` (vd: `Chrome (dev), Firefox, Safari (PC)` cho UI hoặc `Postman` cho API)

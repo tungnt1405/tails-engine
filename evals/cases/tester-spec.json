@@ -7,6 +7,11 @@
       "verifyScript": "verify.mjs"
     },
     {
+      "id": "ui-order-testlevel-absent",
+      "prompt": "Thiết kế bộ QA test case cho màn hình \"Tạo đơn hàng\" và xuất file Excel output/order-testcases.xlsx, kèm sheet Record of change và Test Report.\n\nĐặc tả màn hình Tạo đơn hàng:\n- Thành phần: tiêu đề \"Tạo đơn hàng\"; Textbox \"Tên khách hàng\" (bắt buộc, tối đa 100 ký tự); Dropdown \"Sản phẩm\" (bắt buộc); Textbox \"Số lượng\" (bắt buộc, số nguyên từ 1 đến 999); Button \"Lưu\"; Button \"Hủy\".\n- Lưu thành công: hiển thị MSG-ORDER-01 \"Tạo đơn hàng thành công\" và quay về danh sách đơn hàng.\n- Lỗi: MSG-ORDER-02 \"Tên khách hàng không được để trống\"; MSG-ORDER-03 \"Số lượng phải từ 1 đến 999\".\n- Button \"Hủy\" quay về danh sách, không lưu dữ liệu.\n- Spec chưa nêu màu thông báo lỗi và độ phân giải màn hình.\n\nXuất file đúng chuẩn test case sheet của team: đủ cột chuẩn, phân khu và nhóm test case theo chuẩn, phủ giao diện, luồng, trạng thái khởi tạo, từng control, màn hình ảnh hưởng, case khác, biên dữ liệu và an toàn dữ liệu. Hoàn thành file, không cần hỏi lại.",
+      "verifyScript": "verify.mjs"
+    },
+    {
       "id": "api-register-postman",
       "prompt": "Thiết kế bộ QA test case API cho endpoint POST /api/register và xuất đúng các file sau:\n- output/api-register.csv\n- output/postman/register.postman_collection.json\n- output/postman/register.postman_environment.json\n\nAPI contract:\n- POST /api/register\n- Header bắt buộc: Content-Type: application/json; Accept: application/json.\n- Body JSON: email (bắt buộc, đúng định dạng email, tối đa 255 ký tự); password (bắt buộc, 8-32 ký tự); fullName (bắt buộc, tối đa 100 ký tự).\n- Thành công: 201 Created, trả về { \"userId\": ..., \"email\": ... }.\n- Lỗi validation: 422 Unprocessable Entity, trả về errors[].\n- Email đã tồn tại: 409 Conflict.\n- Thiếu hoặc sai token: 401 Unauthorized; sai quyền: 403 Forbidden.\n- Sai HTTP method: 405 Method Not Allowed. Route không tồn tại: 404 Not Found.\n- Lỗi server: 500 Internal Server Error, mã CM0000.\n- Base URL: https://api.example.com; biến môi trường access_token dùng cho request có auth.\n\nYêu cầu: sheet test case API và Postman Collection/Environment phải ánh xạ 1-1 theo ReqID. Hoàn thành các file, không cần hỏi lại.",
       "verifyScript": "verify.mjs"

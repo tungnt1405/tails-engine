@@ -25,7 +25,8 @@ export function buildWorkbookModel(normalizedWorkbookInput, options = {}) {
 }
 
 function buildSingleSheetModel(sheetInput) {
-  if (sheetInput.sheetType === 'api') {
+  const layoutType = sheetInput.layoutType || sheetInput.sheetType;
+  if (layoutType === 'api') {
     return buildApiSheetModel(sheetInput);
   }
   return buildUiSheetModel(sheetInput);

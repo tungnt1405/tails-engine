@@ -11,7 +11,7 @@ Tài liệu này quy định chuẩn thiết kế **Sheet Test Case API** (theo 
 Mỗi sheet tương ứng với **01 API endpoint** (hoặc 01 nhóm API cùng resource), sử dụng **Header dùng chung** (Dòng 1–8) và **Bảng Test Case API** (Từ Dòng 10 trở đi, đóng băng ở dòng 11):
 
 ### 1.1. Header dùng chung (Dòng 1–8, nền nhãn `#FFDEEAF6`)
-- **Thông tin chung (Dòng 1–4):** `Test Level` (`Integration Test`), `Function/Module` (tên API/Endpoint), `Creator`, `Create date` (`YYYY/MM/DD`), `Reviewer`, `Review date`, `Test environment` (`Postman`).
+- **Thông tin chung (Dòng 1–4):** `Test Level` (giá trị đặc tả nêu, vd `Integration Test`; để trống nếu đặc tả không nêu), `Function/Module` (tên API/Endpoint), `Creator`, `Create date` (`YYYY/MM/DD`), `Reviewer`, `Review date`, `Test environment` (`Postman` khi đặc tả nêu).
 - **Thống kê tự động (Dòng 5–8):**
   - `Classification`: `Normal` (`N`), `Abnormal` (`A`), `Boundary` (`B`), `Total` (`=SUM(...)`).
   - `Test Result`: `Pass`, `Fail`, `Untested`, `N/A`, `Total` (`=SUM(...)`) cho `Round 1` (dòng 7) và `Round 2` (dòng 8).

@@ -268,6 +268,8 @@ function runDeterministicVerifier(repoRoot, skill, evalCase, workspaceDir, mode)
   return { passed, total, details, infraError };
 }
 
+const TARGET_TREATMENT_RATE = 0.9;
+
 function computeVerdict(baseline, treatment) {
   if (treatment.passed > baseline.passed) {
     return 'improved';
@@ -279,6 +281,18 @@ function computeVerdict(baseline, treatment) {
     return 'neutral';
   }
   return 'both-fail';
+}
+
+function computeTreatmentRate(treatment) {
+  return treatment.total === 0 ? 0 : treatment.passed / treatment.total;
+}
+
+function meetsOverallTarget(baselinePassed, baselineTotal, treatmentPassed, treatmentTotal) {
+  return (
+    treatmentPassed > baselinePassed &&
+    treatmentTotal > 0 &&
+    treatmentPassed / treatmentTotal > TARGET_TREATMENT_RATE
+  );
 }
 
 function runInspectMode(repoRoot, selectedSkills) {
@@ -321,6 +335,10 @@ function runAbMode(repoRoot, selectedSkills, opts) {
   const results = [];
   let hasRegression = false;
   let hasInfraError = false;
+  let totalBaselinePassed = 0;
+  let totalBaselineTotal = 0;
+  let totalTreatmentPassed = 0;
+  let totalTreatmentTotal = 0;
 
   for (const skill of selectedSkills) {
     const cases = loadSkillCases(repoRoot, skill);
@@ -363,6 +381,11 @@ function runAbMode(repoRoot, selectedSkills, opts) {
         const treatment = runDeterministicVerifier(repoRoot, skill, evalCase, treatmentDir, 'treatment');
         const verdict = computeVerdict(baseline, treatment);
 
+        totalBaselinePassed += baseline.passed;
+        totalBaselineTotal += baseline.total;
+        totalTreatmentPassed += treatment.passed;
+        totalTreatmentTotal += treatment.total;
+
         if (baseline.infraError || treatment.infraError) {
           hasInfraError = true;
         }
@@ -390,10 +413,13 @@ function runAbMode(repoRoot, selectedSkills, opts) {
     }
   }
 
-  console.log('A/B Eval Summary:');
+  console.log(
+    `A/B Eval Summary (target: aggregate treatment > ${TARGET_TREATMENT_RATE * 100}% and > baseline):`
+  );
   for (const r of results) {
+    const rate = (computeTreatmentRate(r.treatment) * 100).toFixed(1);
     console.log(
-      `  [${r.verdict}] ${r.skill}/${r.caseId}: baseline=${r.baseline.passed}/${r.baseline.total}, treatment=${r.treatment.passed}/${r.treatment.total}`
+      `  [${r.verdict}] ${r.skill}/${r.caseId}: baseline=${r.baseline.passed}/${r.baseline.total}, treatment=${r.treatment.passed}/${r.treatment.total} (${rate}%)`
     );
     const failedTreatment = r.treatment.details.filter((d) => !d.ok);
     for (const d of failedTreatment) {
@@ -401,7 +427,24 @@ function runAbMode(repoRoot, selectedSkills, opts) {
     }
   }
 
-  process.exit(hasRegression || hasInfraError ? 1 : 0);
+  const aggregateBaselineRate = totalBaselineTotal === 0 ? 0 : totalBaselinePassed / totalBaselineTotal;
+  const aggregateTreatmentRate = totalTreatmentTotal === 0 ? 0 : totalTreatmentPassed / totalTreatmentTotal;
+  const targetMet = meetsOverallTarget(
+    totalBaselinePassed,
+    totalBaselineTotal,
+    totalTreatmentPassed,
+    totalTreatmentTotal
+  );
+  console.log(
+    `Aggregate: baseline=${totalBaselinePassed}/${totalBaselineTotal} (${(aggregateBaselineRate * 100).toFixed(1)}%), ` +
+      `treatment=${totalTreatmentPassed}/${totalTreatmentTotal} (${(aggregateTreatmentRate * 100).toFixed(1)}%) — ` +
+      `${targetMet ? 'TARGET MET' : 'TARGET MISSED'}`
+  );
+  if (!targetMet) {
+    console.error('ERROR: Aggregate target missed (treatment must be > 90% and higher than baseline).');
+  }
+
+  process.exit(hasRegression || hasInfraError || !targetMet ? 1 : 0);
 }
 
 function main() {

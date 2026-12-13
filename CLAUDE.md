@@ -51,7 +51,7 @@ Không có test framework riêng. CI (`.github/workflows/ci.yml`) chạy `npm ru
 
 ## Evals (A/B)
 
-- Mục tiêu: treatment đạt **> 90%** và verdict `improved` so với baseline. Nếu chưa đạt, chỉ sửa skill **giữa các lần chạy**; tối đa 10 lần, lần thứ 11 dừng và báo cáo.
+- Mục tiêu: tổng treatment đạt **> 90%** và cao hơn baseline (mỗi case có thể `improved`/`neutral`, nhưng tổng thể phải chứng minh skill hiệu quả hơn). Nếu chưa đạt, chỉ sửa skill **giữa các lần chạy**; tối đa 10 lần, lần thứ 11 dừng và báo cáo.
 - **Không chỉnh sửa** `SKILL.md`, `references/`, `scripts/`, `templates/` khi eval đang chạy.
 - Ghi kết quả và workspace giữ lại vào `/tmp/tails-eval-<skill>/`; không commit artifact eval.
 
