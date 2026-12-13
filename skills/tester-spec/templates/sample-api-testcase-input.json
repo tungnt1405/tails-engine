@@ -1,0 +1,120 @@
+{
+  "projectName": "API Products Service",
+  "projectManager": "PM Demo",
+  "testLevel": "Integration Test",
+  "creator": "QA",
+  "createDate": "2026/12/13",
+  "reviewer": "LeadQA",
+  "reviewDate": "2026/12/13",
+  "approver": "PM Demo",
+  "testEnvironment": "Postman",
+  "changeHistory": [
+    {
+      "effectiveDate": "2026/12/13",
+      "version": "1.0",
+      "pic": "QA",
+      "description": "Create New API Test Cases",
+      "reviewer": "LeadQA",
+      "approver": "PM Demo"
+    }
+  ],
+  "sheets": [
+    {
+      "sheetType": "api",
+      "sheetName": "API_Products_CRUD",
+      "moduleName": "POST /api/products",
+      "apiCases": [
+        {
+          "reqId": "FUNC-SUCCESS-01",
+          "description": "Tạo sản phẩm mới thành công với đầy đủ dữ liệu hợp lệ",
+          "preCondition": "- Method: POST\n- URL: {{base_url}}/api/products\n- Đã đăng nhập Admin (có {{access_token}} hợp lệ)\n- {{category_id}} và {{branch_id}} tồn tại trong DB",
+          "steps": "1. Chọn Method POST, URL {{base_url}}/api/products\n2. Header: Accept: application/json, Content-Type: application/json, Authorization: Bearer {{access_token}}\n3. Body JSON hợp lệ (product_name, product_price, category_id, branch_id, product_status)\n4. Click [Send]",
+          "expectedResult": "Status: 201 Created\nBody JSON trả về product_id vừa tạo và thông tin sản phẩm khớp dữ liệu gửi lên",
+          "type": "N",
+          "round1": {
+            "result": "Pass",
+            "actualResult": "",
+            "pic": "QA",
+            "confirmDate": "12/13",
+            "bugId": ""
+          }
+        },
+        {
+          "reqId": "METHOD-01",
+          "description": "Kiểm tra hành vi khi gửi sai HTTP method (PUT thay vì POST trên /api/products)",
+          "preCondition": "- Endpoint /api/products chỉ hỗ trợ GET và POST",
+          "steps": "1. Chọn Method PUT, URL {{base_url}}/api/products\n2. Header hợp lệ\n3. Click [Send]",
+          "expectedResult": "Status: 405 Method Not Allowed\nBody báo method không được hỗ trợ",
+          "type": "A",
+          "round1": {
+            "result": "Pass",
+            "actualResult": "",
+            "pic": "QA",
+            "confirmDate": "12/13",
+            "bugId": ""
+          }
+        },
+        {
+          "reqId": "AUTH-01",
+          "description": "Kiểm tra tạo sản phẩm khi thiếu Authorization token",
+          "preCondition": "- Không truyền header Authorization",
+          "steps": "1. Chọn Method POST, URL {{base_url}}/api/products\n2. Bỏ trống header Authorization\n3. Click [Send]",
+          "expectedResult": "Status: 401 Unauthorized\n{\"message\": \"Unauthenticated.\"}",
+          "type": "A",
+          "round1": {
+            "result": "Pass",
+            "actualResult": "",
+            "pic": "QA",
+            "confirmDate": "12/13",
+            "bugId": ""
+          }
+        },
+        {
+          "reqId": "VALID-01",
+          "description": "Kiểm tra tạo sản phẩm khi gửi body rỗng",
+          "preCondition": "- Đã đăng nhập Admin hợp lệ",
+          "steps": "1. Chọn Method POST, URL {{base_url}}/api/products\n2. Body: {}\n3. Click [Send]",
+          "expectedResult": "Status: 422 Unprocessable Entity\nTrả về danh sách lỗi validation cho các trường bắt buộc",
+          "type": "A",
+          "round1": {
+            "result": "Pass",
+            "actualResult": "",
+            "pic": "QA",
+            "confirmDate": "12/13",
+            "bugId": ""
+          }
+        },
+        {
+          "reqId": "VALID-02",
+          "description": "Kiểm tra biên giá trị product_price = 0 hoặc âm (-1000)",
+          "preCondition": "- Đã đăng nhập Admin hợp lệ",
+          "steps": "1. Chọn Method POST, URL {{base_url}}/api/products\n2. Nhập product_price: -1000\n3. Click [Send]",
+          "expectedResult": "Status: 422 Unprocessable Entity\nThông báo lỗi product_price phải >= 0",
+          "type": "B",
+          "round1": {
+            "result": "Untested",
+            "actualResult": "",
+            "pic": "",
+            "confirmDate": "",
+            "bugId": ""
+          }
+        },
+        {
+          "reqId": "SEC-XSS-01",
+          "description": "Kiểm tra chống XSS khi truyền <script>alert(1)</script> vào product_name",
+          "preCondition": "- Đã đăng nhập Admin hợp lệ",
+          "steps": "1. Chọn Method POST, URL {{base_url}}/api/products\n2. Nhập product_name: \"<script>alert(1)</script>\"\n3. Click [Send]",
+          "expectedResult": "Status: 422 hoặc dữ liệu trả về được sanitize/escape, không chứa thẻ <script> nguyên bản",
+          "type": "A",
+          "round1": {
+            "result": "Untested",
+            "actualResult": "",
+            "pic": "",
+            "confirmDate": "",
+            "bugId": ""
+          }
+        }
+      ]
+    }
+  ]
+}

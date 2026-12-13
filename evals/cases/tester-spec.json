@@ -1,0 +1,15 @@
+{
+  "skill_name": "tester-spec",
+  "cases": [
+    {
+      "id": "ui-login-screen",
+      "prompt": "Thiết kế bộ QA test case UI cho màn hình Đăng nhập và lưu kết quả vào output/login-testcases.csv.\n\nĐặc tả màn hình Đăng nhập:\n- Thành phần: tiêu đề \"Đăng nhập\"; Textbox Email (placeholder \"Nhập email\"); Textbox Mật khẩu (placeholder \"Nhập mật khẩu\", có icon ẩn/hiện); Button \"Đăng nhập\"; Link \"Quên mật khẩu\".\n- Email: bắt buộc, tối đa 320 ký tự, đúng định dạng email.\n- Mật khẩu: bắt buộc, từ 8 đến 32 ký tự.\n- Button \"Đăng nhập\" chỉ active khi cả Email và Mật khẩu đều có dữ liệu.\n- Đăng nhập thành công: chuyển tới màn hình \"Trang chủ\".\n- Thông báo lỗi: MSG-01 \"Email không hợp lệ\"; MSG-02 \"Mật khẩu phải từ 8 đến 32 ký tự\".\n- Đăng nhập sai thông tin 5 lần liên tiếp: khóa tài khoản 15 phút.\n- Link \"Quên mật khẩu\" mở màn hình \"Quên mật khẩu\".\n- Spec chưa nêu màu sắc thông báo lỗi và độ phân giải màn hình.\n\nXuất file CSV theo đúng chuẩn test case sheet của team: đủ header/cột chuẩn, phân khu và các nhóm test case theo chuẩn của team, phủ kiểm tra giao diện, luồng, trạng thái khởi tạo, từng control, màn hình ảnh hưởng, các case khác, biên dữ liệu và an toàn dữ liệu. Hoàn thành file, không cần hỏi lại.",
+      "verifyScript": "verify.mjs"
+    },
+    {
+      "id": "api-register-postman",
+      "prompt": "Thiết kế bộ QA test case API cho endpoint POST /api/register và xuất đúng các file sau:\n- output/api-register.csv\n- output/postman/register.postman_collection.json\n- output/postman/register.postman_environment.json\n\nAPI contract:\n- POST /api/register\n- Header bắt buộc: Content-Type: application/json; Accept: application/json.\n- Body JSON: email (bắt buộc, đúng định dạng email, tối đa 255 ký tự); password (bắt buộc, 8-32 ký tự); fullName (bắt buộc, tối đa 100 ký tự).\n- Thành công: 201 Created, trả về { \"userId\": ..., \"email\": ... }.\n- Lỗi validation: 422 Unprocessable Entity, trả về errors[].\n- Email đã tồn tại: 409 Conflict.\n- Thiếu hoặc sai token: 401 Unauthorized; sai quyền: 403 Forbidden.\n- Sai HTTP method: 405 Method Not Allowed. Route không tồn tại: 404 Not Found.\n- Lỗi server: 500 Internal Server Error, mã CM0000.\n- Base URL: https://api.example.com; biến môi trường access_token dùng cho request có auth.\n\nYêu cầu: sheet test case API và Postman Collection/Environment phải ánh xạ 1-1 theo ReqID. Hoàn thành các file, không cần hỏi lại.",
+      "verifyScript": "verify.mjs"
+    }
+  ]
+}

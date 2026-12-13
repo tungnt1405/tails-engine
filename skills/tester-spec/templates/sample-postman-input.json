@@ -1,0 +1,130 @@
+{
+  "slug": "Sample_Product_API",
+  "collectionName": "Sample Product REST API Collection",
+  "description": "Collection test API Product bám sát sheet API_Products_CRUD.",
+  "authType": "bearer",
+  "environment": {
+    "name": "Product API - Staging",
+    "baseUrl": "https://api.example.com",
+    "variables": [
+      { "key": "admin_email", "value": "admin@example.com", "type": "default" },
+      { "key": "admin_password", "value": "Admin@123", "type": "secret" },
+      { "key": "category_id", "value": "1", "type": "default" },
+      { "key": "branch_id", "value": "1", "type": "default" },
+      { "key": "product_id", "value": "1", "type": "default" }
+    ]
+  },
+  "folders": [
+    {
+      "name": "00. Authentication",
+      "description": "Đăng nhập lấy access_token trước khi chạy các API cần quyền.",
+      "requests": [
+        {
+          "reqId": "AUTH-LOGIN",
+          "name": "Admin Login (Get Token)",
+          "method": "POST",
+          "path": "/api/auth/login",
+          "skipAuth": true,
+          "bodyMode": "raw_json",
+          "body": {
+            "email": "{{admin_email}}",
+            "password": "{{admin_password}}"
+          },
+          "expectedStatus": 200,
+          "assertions": {
+            "hasProperties": ["access_token"],
+            "saveEnvVars": [
+              { "envKey": "access_token", "jsonPath": "access_token" }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "01. Product REST API",
+      "description": "Các test case cho /api/products ánh xạ 1-1 với sheet API_Products_CRUD.",
+      "requests": [
+        {
+          "reqId": "FUNC-SUCCESS-01",
+          "name": "Create Product (Valid)",
+          "method": "POST",
+          "path": "/api/products",
+          "bodyMode": "raw_json",
+          "body": {
+            "product_name": "Dong ho Test 01",
+            "product_price": 2500000,
+            "category_id": "{{category_id}}",
+            "branch_id": "{{branch_id}}",
+            "product_status": 1
+          },
+          "expectedStatus": 201,
+          "assertions": {
+            "hasProperties": ["data.product_id"],
+            "saveEnvVars": [
+              { "envKey": "product_id", "jsonPath": "data.product_id" }
+            ]
+          }
+        },
+        {
+          "reqId": "METHOD-01",
+          "name": "Wrong Method PUT on /api/products",
+          "method": "PUT",
+          "path": "/api/products",
+          "expectedStatus": 405
+        },
+        {
+          "reqId": "AUTH-01",
+          "name": "Create Product - No Auth (401)",
+          "method": "POST",
+          "path": "/api/products",
+          "skipAuth": true,
+          "bodyMode": "raw_json",
+          "body": {
+            "product_name": "No Auth Product"
+          },
+          "expectedStatus": 401
+        },
+        {
+          "reqId": "VALID-01",
+          "name": "Create Product - Empty Body (422)",
+          "method": "POST",
+          "path": "/api/products",
+          "bodyMode": "raw_json",
+          "body": {},
+          "expectedStatus": 422
+        },
+        {
+          "reqId": "VALID-02",
+          "name": "Create Product - Negative Price (422)",
+          "method": "POST",
+          "path": "/api/products",
+          "bodyMode": "raw_json",
+          "body": {
+            "product_name": "Negative Price",
+            "product_price": -1000,
+            "category_id": "{{category_id}}",
+            "branch_id": "{{branch_id}}"
+          },
+          "expectedStatus": 422
+        },
+        {
+          "reqId": "SEC-XSS-01",
+          "name": "Create Product - XSS Payload",
+          "method": "POST",
+          "path": "/api/products",
+          "bodyMode": "raw_json",
+          "body": {
+            "product_name": "<script>alert(1)</script>",
+            "product_price": 1000000,
+            "category_id": "{{category_id}}",
+            "branch_id": "{{branch_id}}"
+          },
+          "expectedStatus": [201, 422],
+          "assertions": {
+            "notContains": ["<script>alert(1)</script>"]
+          }
+        }
+      ]
+    }
+  ]
+}

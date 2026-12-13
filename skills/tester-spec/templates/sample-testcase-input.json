@@ -1,0 +1,100 @@
+{
+  "projectName": "Portal Web Demo",
+  "projectManager": "PM Demo",
+  "testLevel": "System Test",
+  "tester": "MockTester",
+  "reviewer": "LeadQA",
+  "approver": "PM Demo",
+  "executedDate": "2026/12/12",
+  "browsers": ["Chrome (dev)", "Firefox", "Safari (PC)"],
+  "changeHistory": [
+    {
+      "effectiveDate": "2026/12/12",
+      "version": "1.0",
+      "pic": "MockTester",
+      "description": "Create New",
+      "reviewer": "LeadQA",
+      "approver": "PM Demo"
+    }
+  ],
+  "sheets": [
+    {
+      "sheetName": "Dang nhap",
+      "moduleName": "Đăng nhập",
+      "screenFunction": "Đăng nhập",
+      "guiCases": [
+        {
+          "bigItem": "GUI",
+          "mediumItem": "",
+          "testObject": "Kiểm tra bố cục, màu sắc, font chữ, icon so với design",
+          "steps": "1. Kiểm tra vị trí, kích thước, màu sắc, hình ảnh, icon\n2. Kiểm tra font chữ, màu chữ khi hover/click\n3. Kiểm tra bố cục header, body, footer",
+          "expectedResult": "Hiển thị giống design",
+          "testCaseType": "GUI",
+          "priority": "High",
+          "chrome": "Passed",
+          "executedDate": "2026/12/12",
+          "tester": "MockTester"
+        },
+        {
+          "bigItem": "GUI",
+          "mediumItem": "",
+          "testObject": "Kiểm tra phóng to, thu nhỏ và độ phân giải màn hình",
+          "steps": "1. Phóng to màn hình > 100%\n2. Thu nhỏ màn hình < 100%\n3. Kiểm tra độ phân giải 600x800",
+          "expectedResult": "1, 2, 3. Layout không bị vỡ, hình ảnh sắc nét",
+          "testCaseType": "GUI",
+          "priority": "Medium"
+        }
+      ],
+      "functionCases": [
+        {
+          "bigItem": "Flow",
+          "mediumItem": "",
+          "testObject": "Truy cập màn hình đăng nhập qua URL",
+          "steps": "1. Truy cập đường dẫn hệ thống",
+          "expectedResult": "Hiển thị màn hình Đăng nhập",
+          "testCaseType": "Normal case",
+          "priority": "High"
+        },
+        {
+          "bigItem": "Check Initial",
+          "mediumItem": "",
+          "testObject": "Kiểm tra trạng thái khởi tạo mặc định",
+          "steps": "1. Quan sát các thành phần trên màn hình lúc mới tải",
+          "expectedResult": "Hiển thị Logo, Title Đăng Nhập, textbox Email (blank), textbox Mật khẩu (blank, ẩn ký tự), button Đăng Nhập (active)",
+          "testCaseType": "GUI",
+          "priority": "High"
+        },
+        {
+          "bigItem": "Check textbox Email",
+          "mediumItem": "Valid",
+          "testObject": "Nhập Email đúng và < 320 ký tự",
+          "preCondition": "Account đang hoạt động",
+          "testData": "user@example.com",
+          "steps": "1. Nhập Email hợp lệ < 320 ký tự\n2. Nhập mật khẩu đúng\n3. Click button Đăng nhập",
+          "expectedResult": "3. Đăng nhập thành công, hiển thị [MSG-lg4] và chuyển sang màn hình Quản lý người dùng",
+          "testCaseType": "Normal case",
+          "priority": "High"
+        },
+        {
+          "bigItem": "Check textbox Email",
+          "mediumItem": "Invalid",
+          "testObject": "Không nhập Email",
+          "preCondition": "Account đang hoạt động",
+          "steps": "1. Để trống Email\n2. Nhập mật khẩu đúng\n3. Click button Đăng nhập",
+          "expectedResult": "3. Đăng nhập không thành công, hiển thị inline message [MSG-lg3]: Không được để trống email",
+          "testCaseType": "Abnormal case",
+          "priority": "High"
+        },
+        {
+          "bigItem": "Other cases",
+          "mediumItem": "Keyboard",
+          "testObject": "Di chuyển focus bằng phím Tab và Shift+Tab",
+          "steps": "1. Nhấn phím Tab\n2. Nhấn phím Shift+Tab",
+          "expectedResult": "1. Focus chuyển xuống item tiếp theo\n2. Focus quay lại item trước đó",
+          "testCaseType": "Normal case",
+          "priority": "Low"
+        }
+      ]
+    }
+  ]
+}
