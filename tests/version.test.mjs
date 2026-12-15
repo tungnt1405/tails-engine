@@ -40,7 +40,7 @@ function createVersionFixtureRepo(version, { withGit = false, tag = null } = {})
     '<!-- SKILLS_TABLE:START -->',
     '| Skill | Description | Install |',
     '| --- | --- | --- |',
-    '| `demo-skill` | Use when testing version tooling. | `npx skills add <owner>/tails-engine --skill demo-skill` |',
+    '| `demo-skill` | Use when testing version tooling. | `npx skills add tungnt1405/tails-engine --skill demo-skill` |',
     '<!-- SKILLS_TABLE:END -->',
     '',
   ].join('\n');

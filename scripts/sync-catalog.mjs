@@ -42,7 +42,7 @@ function buildSkillsTable(skills) {
   const rows = skills.map((skill) => {
     const name = skill.frontmatter.name || skill.dirName;
     const description = escapeMarkdownCell(skill.frontmatter.description || '');
-    const installCmd = `\`npx skills add <owner>/tails-engine --skill ${name}\``;
+    const installCmd = `\`npx skills add tungnt1405/tails-engine --skill ${name}\``;
     return `| \`${name}\` | ${description} | ${installCmd} |`;
   });
 

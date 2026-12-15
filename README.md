@@ -7,13 +7,13 @@ Standalone AI agent skills repository compatible with `skills.sh`, featuring aut
 List available skills:
 
 ```bash
-npx skills add <owner>/tails-engine --list
+npx skills add tungnt1405/tails-engine --list
 ```
 
 Install a specific skill:
 
 ```bash
-npx skills add <owner>/tails-engine --skill <name>
+npx skills add tungnt1405/tails-engine --skill <name>
 ```
 
 ## Available Skills
@@ -21,7 +21,7 @@ npx skills add <owner>/tails-engine --skill <name>
 <!-- SKILLS_TABLE:START -->
 | Skill | Description | Install |
 | --- | --- | --- |
-| `tester-spec` | Use when cần thiết kế QA test case từ SRS, BA spec, Figma hoặc API contract, và xuất file test case hoặc Postman Collection/Environment | `npx skills add <owner>/tails-engine --skill tester-spec` |
+| `tester-spec` | Use when cần thiết kế QA test case từ SRS, BA spec, Figma hoặc API contract, và xuất file test case hoặc Postman Collection/Environment | `npx skills add tungnt1405/tails-engine --skill tester-spec` |
 <!-- SKILLS_TABLE:END -->
 
 ## Local Development & Verification
