@@ -126,6 +126,11 @@ function readJson(workspace, relativePath) {
   }
 }
 
+function isBorderRow(row) {
+  const nonEmpty = row.filter((cell) => cell !== '');
+  return nonEmpty.length > 0 && nonEmpty.every((cell) => /^[-=]+$/.test(cell));
+}
+
 function isDividerRow(row) {
   const nonEmpty = row.filter((cell) => cell !== '');
   return nonEmpty.length === 1 && (row[1] === 'GUI' || row[1] === 'Function');
@@ -186,7 +191,9 @@ function verifyUi(workspace, add) {
         : `Header row must match the 19 standard columns (found ${header.length} cells: ${header.join(' | ')})`
   );
 
-  const bodyRows = headerIndex === -1 ? [] : rows.slice(headerIndex + 1).filter((row) => row.some((cell) => cell !== ''));
+  const bodyRows = headerIndex === -1
+    ? []
+    : rows.slice(headerIndex + 1).filter((row) => row.some((cell) => cell !== '') && !isBorderRow(row));
   const dataRows = bodyRows.filter((row) => !isDividerRow(row));
   add(
     'ui-minimum-case-count',
@@ -300,7 +307,9 @@ function verifyApi(workspace, add) {
         : `API header mismatch (top: ${top.slice(0, 7).join(' | ')}; sub: ${sub.slice(7, 17).join(' | ')})`
   );
 
-  const dataRows = headerIndex === -1 ? [] : rows.slice(headerIndex + 2).filter((row) => (row[1] || '') !== '');
+  const dataRows = headerIndex === -1
+    ? []
+    : rows.slice(headerIndex + 2).filter((row) => (row[1] || '') !== '' && !isBorderRow(row));
   add(
     'api-minimum-case-count',
     dataRows.length >= 12,
@@ -495,54 +504,98 @@ function readXlsxWorkbook(workspace, relativePath) {
   return sheets;
 }
 
-function verifyTestLevelAbsent(workspace, add) {
-  const workbookPath = 'output/order-testcases.xlsx';
-  const sheets = readXlsxWorkbook(workspace, workbookPath);
-  add(
-    'xlsx-file-exists',
-    sheets !== null,
-    `${workbookPath} exists and is a readable xlsx workbook`
-  );
-  if (!sheets) {
+function columnLetter(columnIndex) {
+  let value = columnIndex;
+  let letters = '';
+  while (value > 0) {
+    const remainder = (value - 1) % 26;
+    letters = String.fromCharCode(65 + remainder) + letters;
+    value = Math.floor((value - 1) / 26);
+  }
+  return letters;
+}
+
+function parseSpreadsheetMlCells(xml) {
+  const cells = new Map();
+  let previousRow = 0;
+  for (const rowMatch of xml.matchAll(/<Row\b([^>]*)>([\s\S]*?)<\/Row>/g)) {
+    const rowIndex = Number(/ss:Index="(\d+)"/.exec(rowMatch[1])?.[1] || previousRow + 1);
+    previousRow = rowIndex;
+    let previousColumn = 0;
+    for (const cellMatch of rowMatch[2].matchAll(/<Cell\b([^>]*)>([\s\S]*?)<\/Cell>/g)) {
+      const columnIndex = Number(/ss:Index="(\d+)"/.exec(cellMatch[1])?.[1] || previousColumn + 1);
+      previousColumn = columnIndex;
+      const dataMatch = /<Data\b[^>]*>([\s\S]*?)<\/Data>/.exec(cellMatch[2]);
+      cells.set(`${columnLetter(columnIndex)}${rowIndex}`, xmlUnescape(dataMatch?.[1] ?? ''));
+    }
+  }
+  return cells;
+}
+
+function readXlsWorkbook(workspace, relativePath) {
+  const text = readText(workspace, relativePath);
+  if (text === null || !text.includes('<Workbook') || !text.includes('urn:schemas-microsoft-com:office:spreadsheet')) {
+    return null;
+  }
+  const sheets = [];
+  for (const match of text.matchAll(/<Worksheet\b[^>]*ss:Name="([^"]*)"[^>]*>([\s\S]*?)<\/Worksheet>/g)) {
+    sheets.push({ name: xmlUnescape(match[1]), cells: parseSpreadsheetMlCells(match[2]) });
+  }
+  return sheets.length > 0 ? sheets : null;
+}
+
+function hasStandardUiHeader(cells) {
+  return UI_HEADERS.every((expected, index) => normalizeCell(cells.get(`${columnLetter(index + 1)}10`)) === expected);
+}
+
+function addExcelWorkbookChecks(workspace, add, prefix, model, path) {
+  add(`${prefix}-file-exists`, model !== null, `${path} exists and is a readable ${prefix} workbook`);
+  if (!model) {
     return;
   }
 
-  const sheetNames = sheets.map((sheet) => sheet.name);
+  const sheetNames = model.map((sheet) => sheet.name);
   add(
-    'xlsx-report-sheets',
+    `${prefix}-report-sheets`,
     sheetNames.includes('Record of change') && sheetNames.includes('Test Report'),
     `Record of change and Test Report sheets required (found: ${sheetNames.join(', ') || 'none'})`
   );
 
-  const testSheet = sheets.find(
+  const testSheet = model.find(
     (sheet) => sheet.name !== 'Record of change' && sheet.name !== 'Test Report'
   );
-  const reportSheet = sheets.find((sheet) => sheet.name === 'Test Report');
+  const reportSheet = model.find((sheet) => sheet.name === 'Test Report');
 
   add(
-    'xlsx-test-level-label',
+    `${prefix}-test-level-label`,
     Boolean(testSheet && testSheet.cells.get('A1') === 'Test Level'),
     testSheet ? `Test sheet A1 is "${testSheet.cells.get('A1') || ''}" (expected "Test Level")` : 'No test case sheet found'
   );
 
   const levelValue = testSheet?.cells.get('C1') || '';
   add(
-    'xlsx-test-level-not-invented',
+    `${prefix}-test-level-not-invented`,
     levelValue === '',
     `Test Level must stay blank when the spec does not state it (found "${levelValue}")`
   );
 
   const reportTitle = reportSheet?.cells.get('A1') || '';
   add(
-    'xlsx-report-title-generic',
+    `${prefix}-report-title-generic`,
     reportTitle === 'Test Report',
     `Report title must be "Test Report" when no test level is specified (found "${reportTitle}")`
+  );
+
+  add(
+    `${prefix}-column-headers`,
+    Boolean(testSheet && hasStandardUiHeader(testSheet.cells)),
+    `Test sheet row 10 must match the standard ${UI_HEADERS.length} UI columns`
   );
 
   const cellValues = testSheet ? [...testSheet.cells.values()] : [];
   const tcIds = cellValues.filter((value) => /^TC-\d+$/.test(value));
   add(
-    'xlsx-minimum-case-count',
+    `${prefix}-minimum-case-count`,
     tcIds.length >= 10,
     `At least 10 generated TC IDs required (found ${tcIds.length})`
   );
@@ -550,18 +603,35 @@ function verifyTestLevelAbsent(workspace, add) {
   const requiredBigItems = ['GUI', 'Flow', 'Check Initial', 'Other cases'];
   const missingBigItems = requiredBigItems.filter((item) => !cellValues.includes(item));
   add(
-    'xlsx-required-big-items',
+    `${prefix}-required-big-items`,
     missingBigItems.length === 0,
     `Required Big item groups missing: ${missingBigItems.join(', ') || 'none'}`
   );
 
   const allText = cellValues.join('\n');
   add(
-    'xlsx-spec-messages',
+    `${prefix}-spec-messages`,
     allText.includes('MSG-ORDER-01') &&
       allText.includes('MSG-ORDER-02') &&
       allText.includes('MSG-ORDER-03'),
     'Expected results must reference the spec messages MSG-ORDER-01/02/03'
+  );
+}
+
+function verifyTestLevelAbsent(workspace, add) {
+  addExcelWorkbookChecks(
+    workspace,
+    add,
+    'xlsx',
+    readXlsxWorkbook(workspace, 'output/order-testcases.xlsx'),
+    'output/order-testcases.xlsx'
+  );
+  addExcelWorkbookChecks(
+    workspace,
+    add,
+    'xls',
+    readXlsWorkbook(workspace, 'output/order-testcases.xls'),
+    'output/order-testcases.xls'
   );
 }
 

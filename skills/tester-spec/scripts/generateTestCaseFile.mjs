@@ -21,15 +21,9 @@ function executeTestCaseGeneration() {
     options.inputFilePath,
     options.inputJsonString
   );
-  const effectiveWithReport = options.withReport && options.outputFormat !== 'csv';
-  if (options.withReport && options.outputFormat === 'csv') {
-    process.stderr.write(
-      'Warning: --with-report is ignored for CSV output (Record of change / Test Report require xlsx or xls).\n'
-    );
-  }
 
   const workbookModel = buildWorkbookModel(normalizedInput, {
-    withReport: effectiveWithReport
+    withReport: options.withReport
   });
   const resolvedOutputPath = resolveDefaultOutputPath(options.outputPath, options.outputFormat);
 

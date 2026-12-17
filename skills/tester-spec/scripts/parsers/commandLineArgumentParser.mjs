@@ -8,21 +8,41 @@ const SKILL_CONFIG_PATH = path.resolve(
   '../../config.json'
 );
 
+function readSkillConfig() {
+  if (!fs.existsSync(SKILL_CONFIG_PATH)) {
+    return {};
+  }
+  try {
+    return JSON.parse(fs.readFileSync(SKILL_CONFIG_PATH, 'utf8')) || {};
+  } catch (error) {
+    throw new Error(`Invalid skill config "${SKILL_CONFIG_PATH}": ${error.message}`);
+  }
+}
+
 function readConfiguredDefaultFormat() {
   const envFormat = String(process.env.TESTER_SPEC_DEFAULT_FORMAT || '').trim().toLowerCase();
   if (envFormat) {
     return envFormat;
   }
-  if (fs.existsSync(SKILL_CONFIG_PATH)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(SKILL_CONFIG_PATH, 'utf8'));
-      const configured = String(parsed?.defaultExportFormat || '').trim().toLowerCase();
-      if (configured) return configured;
-    } catch (error) {
-      throw new Error(`Invalid skill config "${SKILL_CONFIG_PATH}": ${error.message}`);
-    }
+  const config = readSkillConfig();
+  return String(config?.defaultExportFormat || '').trim().toLowerCase();
+}
+
+function parseBooleanFlag(value) {
+  const normalized = String(value ?? '').trim().toLowerCase();
+  if (['true', '1', 'yes', 'on'].includes(normalized)) return true;
+  if (['false', '0', 'no', 'off'].includes(normalized)) return false;
+  return null;
+}
+
+function readConfiguredWithReport() {
+  const envRaw = process.env.TESTER_SPEC_WITH_REPORT;
+  if (envRaw !== undefined && String(envRaw).trim() !== '') {
+    const parsedEnv = parseBooleanFlag(envRaw);
+    if (parsedEnv !== null) return parsedEnv;
   }
-  return '';
+  const config = readSkillConfig();
+  return Boolean(config?.defaultWithReport);
 }
 
 export function parseCommandLineArguments(rawArguments) {
@@ -31,7 +51,7 @@ export function parseCommandLineArguments(rawArguments) {
     inputJsonString: '',
     outputFormat: '',
     outputPath: '',
-    withReport: false,
+    withReport: null,
     showHelp: false
   };
 
@@ -46,6 +66,11 @@ export function parseCommandLineArguments(rawArguments) {
 
     if (currentFlag === '--with-report' || currentFlag === '-r') {
       parsedOptions.withReport = true;
+      continue;
+    }
+
+    if (currentFlag === '--no-report') {
+      parsedOptions.withReport = false;
       continue;
     }
 
@@ -118,6 +143,10 @@ function validateParsedArguments(parsedOptions) {
     );
   }
 
+  if (parsedOptions.withReport === null) {
+    parsedOptions.withReport = readConfiguredWithReport();
+  }
+
   if (!SUPPORTED_EXPORT_FORMATS.includes(parsedOptions.outputFormat)) {
     throw new Error(`Unsupported format "${parsedOptions.outputFormat}". Supported: ${SUPPORTED_EXPORT_FORMATS.join(', ')}.`);
   }
@@ -132,7 +161,8 @@ export function formatCommandLineUsageText() {
     '  -j, --input-json <json>   Raw JSON string containing test case specification',
     '  -t, --format <ext>        Output format: csv, xlsx, xls (or from -o ext / TESTER_SPEC_DEFAULT_FORMAT / config.json)',
     '  -o, --output <path>       Output file path (optional)',
-    '  -r, --with-report         Include "Record of change" and "Test Report" sheets (default: off)',
+    '  -r, --with-report         Include "Record of change" and "Test Report" sheets (csv, xlsx, xls)',
+    '  --no-report               Disable report sheets even if defaultWithReport is true in config.json',
     '  -h, --help                Show usage information'
   ].join('\n');
 }

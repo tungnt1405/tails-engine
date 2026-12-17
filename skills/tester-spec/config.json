@@ -1,3 +1,4 @@
 {
-  "defaultExportFormat": "csv"
+  "defaultExportFormat": "xlsx",
+  "defaultWithReport": true
 }

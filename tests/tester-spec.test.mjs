@@ -1,10 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadAndNormalizeTestCaseInput } from '../skills/tester-spec/scripts/parsers/testCaseInputValidator.mjs';
 import { buildWorkbookModel } from '../skills/tester-spec/scripts/builders/testCaseSheetModelBuilder.mjs';
 import { parseCommandLineArguments } from '../skills/tester-spec/scripts/parsers/commandLineArgumentParser.mjs';
+import { exportWorkbookToCsvFiles } from '../skills/tester-spec/scripts/exporters/csvTestCaseExporter.mjs';
 import { inspectJsonSpec } from '../skills/tester-spec/scripts/inspectJsonSpec.mjs';
 import { applySpecUpdates } from '../skills/tester-spec/scripts/updateJsonSpec.mjs';
 
@@ -149,8 +152,10 @@ describe('tester-spec CLI default format', () => {
     const prev = process.env.TESTER_SPEC_DEFAULT_FORMAT;
     delete process.env.TESTER_SPEC_DEFAULT_FORMAT;
     try {
+      const configPath = path.join(REPO_ROOT, 'skills', 'tester-spec', 'config.json');
+      const expectedFormat = JSON.parse(fs.readFileSync(configPath, 'utf8')).defaultExportFormat;
       const opts = parseCommandLineArguments(['-f', 'cases.json']);
-      assert.equal(opts.outputFormat, 'csv');
+      assert.equal(opts.outputFormat, expectedFormat);
     } finally {
       if (prev !== undefined) process.env.TESTER_SPEC_DEFAULT_FORMAT = prev;
     }
@@ -296,5 +301,138 @@ describe('tester-spec inspectJsonSpec & applySpecUpdates', () => {
     ]);
     assert.equal(updatedEnv.data.values[0].value, 'https://new.example.com');
     assert.equal(updatedEnv.data.values.length, 2);
+  });
+});
+
+describe('tester-spec configurable defaultWithReport & CSV report export', () => {
+  it('reads defaultWithReport from config.json and respects env and CLI overrides', () => {
+    const prev = process.env.TESTER_SPEC_WITH_REPORT;
+    delete process.env.TESTER_SPEC_WITH_REPORT;
+    try {
+      const configPath = path.join(REPO_ROOT, 'skills', 'tester-spec', 'config.json');
+      const expectedWithReport = Boolean(JSON.parse(fs.readFileSync(configPath, 'utf8')).defaultWithReport);
+      const defaultOpts = parseCommandLineArguments(['-f', 'cases.json']);
+      assert.equal(defaultOpts.withReport, expectedWithReport);
+
+      process.env.TESTER_SPEC_WITH_REPORT = 'true';
+      const envTrueOpts = parseCommandLineArguments(['-f', 'cases.json']);
+      assert.equal(envTrueOpts.withReport, true);
+
+      const cliNoReportOpts = parseCommandLineArguments(['-f', 'cases.json', '--no-report']);
+      assert.equal(cliNoReportOpts.withReport, false);
+
+      process.env.TESTER_SPEC_WITH_REPORT = 'false';
+      const cliReportOpts = parseCommandLineArguments(['-f', 'cases.json', '-r']);
+      assert.equal(cliReportOpts.withReport, true);
+    } finally {
+      if (prev === undefined) delete process.env.TESTER_SPEC_WITH_REPORT;
+      else process.env.TESTER_SPEC_WITH_REPORT = prev;
+    }
+  });
+
+  it('exports Record of change and Test Report sheets when exporting CSV with withReport=true', () => {
+    const payload = {
+      projectName: 'Demo',
+      sheets: [
+        {
+          sheetName: 'Login',
+          moduleName: 'Login',
+          guiCases: [
+            { bigItem: 'GUI', testObject: 'Layout', steps: '1. Open', expectedResult: 'OK', testCaseType: 'GUI' }
+          ]
+        }
+      ]
+    };
+    const normalized = loadAndNormalizeTestCaseInput(null, JSON.stringify(payload));
+    const workbook = buildWorkbookModel(normalized, { withReport: true });
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tester-spec-csv-report-'));
+    try {
+      const outPath = path.join(tmpDir, 'cases.csv');
+      const written = exportWorkbookToCsvFiles(workbook, outPath);
+      assert.equal(written.length, 3);
+      assert.ok(written.some((p) => p.endsWith('cases_Record of change.csv')));
+      assert.ok(written.some((p) => p.endsWith('cases_Test Report.csv')));
+      assert.ok(written.some((p) => p.endsWith('cases_Login.csv')));
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('formats UI CSV with visual borders, section dividers, and Big item group spacing', () => {
+    const payload = {
+      sheets: [
+        {
+          sheetName: 'Login',
+          moduleName: 'Login',
+          guiCases: [
+            { bigItem: 'GUI', testObject: 'Layout', steps: '1. Open', expectedResult: 'OK', testCaseType: 'GUI' }
+          ],
+          functionCases: [
+            { bigItem: 'Flow', testObject: 'Navigate', steps: '1. Go', expectedResult: 'OK', testCaseType: 'Normal case' },
+            { bigItem: 'Email', testObject: 'Valid email', steps: '1. Type', expectedResult: 'OK', testCaseType: 'Normal case' },
+            { bigItem: 'Email', testObject: 'Invalid email', steps: '1. Type bad', expectedResult: 'Err', testCaseType: 'Abnormal case' }
+          ]
+        }
+      ]
+    };
+    const normalized = loadAndNormalizeTestCaseInput(null, JSON.stringify(payload));
+    const workbook = buildWorkbookModel(normalized, { withReport: false });
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tester-spec-csv-layout-'));
+    try {
+      const outPath = path.join(tmpDir, 'ui.csv');
+      exportWorkbookToCsvFiles(workbook, outPath);
+      const lines = fs.readFileSync(outPath, 'utf8').replace(/^\uFEFF/, '').split('\r\n');
+
+      const tcHeaderIdx = lines.findIndex((line) => line.startsWith('TC ID,'));
+      assert.ok(tcHeaderIdx > 0, 'TC ID header row exists');
+      assert.ok(lines[tcHeaderIdx - 2].startsWith('===,==='), 'Summary/table separator === row precedes table header');
+      assert.ok(lines[tcHeaderIdx + 1].startsWith('---,---'), 'Table header is underlined with --- row');
+
+      const guiIdx = lines.findIndex((line) => line.startsWith(',GUI,'));
+      const funcIdx = lines.findIndex((line) => line.startsWith(',Function,'));
+      assert.ok(guiIdx > tcHeaderIdx + 1, 'GUI divider follows header');
+      assert.ok(lines[guiIdx + 1].startsWith('---,---'), 'GUI divider is underlined with ---');
+      assert.ok(funcIdx > guiIdx, 'Function divider follows GUI section');
+      assert.equal(lines[funcIdx - 1].replace(/,/g, ''), '', 'Blank row precedes Function divider');
+      assert.ok(lines[funcIdx + 1].startsWith('---,---'), 'Function divider is underlined with ---');
+
+      const flowIdx = lines.findIndex((line) => line.includes(',Flow,'));
+      const email1Idx = lines.findIndex((line) => line.includes(',Valid email,'));
+      const email2Idx = lines.findIndex((line) => line.includes(',Invalid email,'));
+      assert.equal(email1Idx - flowIdx, 2, 'Blank row separates Flow and Email Big item groups');
+      assert.equal(email2Idx - email1Idx, 1, 'Same Big item group rows stay adjacent');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('formats API CSV with --- underline below the 2-row API header', () => {
+    const payload = {
+      sheets: [
+        {
+          sheetName: 'API_Auth',
+          moduleName: 'POST /login',
+          sheetType: 'api',
+          apiCases: [
+            { reqId: 'AUTH-01', description: 'Valid login', steps: 'Send POST', expectedResult: '200 OK', type: 'N' }
+          ]
+        }
+      ]
+    };
+    const normalized = loadAndNormalizeTestCaseInput(null, JSON.stringify(payload));
+    const workbook = buildWorkbookModel(normalized, { withReport: false });
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tester-spec-api-csv-layout-'));
+    try {
+      const outPath = path.join(tmpDir, 'api.csv');
+      exportWorkbookToCsvFiles(workbook, outPath);
+      const lines = fs.readFileSync(outPath, 'utf8').replace(/^\uFEFF/, '').split('\r\n');
+
+      const apiTopIdx = lines.findIndex((line) => line.startsWith('#,ReqID,'));
+      assert.ok(apiTopIdx > 0, 'API top header row exists');
+      assert.ok(lines[apiTopIdx + 1].includes(',Result,'), 'API sub-header immediately follows top header');
+      assert.ok(lines[apiTopIdx + 2].startsWith('---,---'), '--- underline follows the 2-row API header');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

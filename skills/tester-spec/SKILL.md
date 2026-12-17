@@ -37,7 +37,7 @@ Thiết kế bộ QA test case bám sát tài liệu đặc tả (**Document-Fir
    ```bash
    node "$SKILL_DIR/scripts/generateTestCaseFile.mjs" -f ./cases.json -t csv -o ./out.csv
    ```
-   Truyền `-t <csv|xlsx|xls>` theo yêu cầu người dùng (kèm `-r` nếu cần `Record of change` & `Test Report` cho `xlsx`/`xls`). Nếu không truyền `-t`, script lấy theo đuôi file `-o`, biến môi trường `TESTER_SPEC_DEFAULT_FORMAT`, hoặc cấu hình `defaultExportFormat` trong [config.json](config.json) (mặc định `csv`).
+   Truyền `-t <csv|xlsx|xls>` theo yêu cầu người dùng (kèm `-r` nếu cần `Record of change` & `Test Report`, hoặc bật `defaultWithReport: true` trong [config.json](config.json); dùng `--no-report` để tắt khi cần). Nếu không truyền `-t`, script lấy theo đuôi file `-o`, biến môi trường `TESTER_SPEC_DEFAULT_FORMAT`, hoặc cấu hình `defaultExportFormat` trong [config.json](config.json) (mặc định `csv`).
 4. **Kiểm tra đầu ra:** Đảm bảo lệnh thoát mã `0` và xóa file JSON tạm nếu chỉ tạo để xuất file.
 
 ## Quy trình: Test Case API (Bắt buộc kèm Postman)
@@ -52,7 +52,7 @@ Thiết kế bộ QA test case bám sát tài liệu đặc tả (**Document-Fir
    node "$SKILL_DIR/scripts/generatePostmanFiles.mjs" -f ./postman-spec.json -d ./postman
    node "$SKILL_DIR/scripts/verifyApiPostmanSync.mjs" -s ./api-cases.json -p ./postman-spec.json
    ```
-   Truyền `-t <csv|xlsx|xls>` theo yêu cầu người dùng (thêm `-r` nếu xuất `xlsx`/`xls` kèm report). Khi không truyền `-t`, script tự lấy theo đuôi `-o`, `TESTER_SPEC_DEFAULT_FORMAT`, hoặc [config.json](config.json). Nếu người dùng chỉ định tên file output, truyền đúng `-o` cho sheet và `--collection-out` / `--env-out` cho Postman.
+   Truyền `-t <csv|xlsx|xls>` theo yêu cầu người dùng (thêm `-r` nếu cần xuất kèm report, hoặc bật `defaultWithReport: true` trong [config.json](config.json)). Khi không truyền `-t`, script tự lấy theo đuôi `-o`, `TESTER_SPEC_DEFAULT_FORMAT`, hoặc [config.json](config.json). Nếu người dùng chỉ định tên file output, truyền đúng `-o` cho sheet và `--collection-out` / `--env-out` cho Postman.
    - **An toàn credential:** Không bao giờ yêu cầu người dùng cung cấp mật khẩu/token thật hoặc ghi credential vào `postman-spec.json` / `.postman_environment.json`. Mọi biến `type: "secret"` (như `access_token`, `api_key`, password đăng nhập) luôn để `"value": ""` (rỗng) để người dùng tự điền trong Postman sau khi import.
 
 ## Quy trình: Đọc & Cập nhật Spec / Collection / Environment đã tạo
