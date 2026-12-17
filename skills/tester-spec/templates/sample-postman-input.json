@@ -8,7 +8,7 @@
     "baseUrl": "https://api.example.com",
     "variables": [
       { "key": "admin_email", "value": "admin@example.com", "type": "default" },
-      { "key": "admin_password", "value": "Admin@123", "type": "secret" },
+      { "key": "admin_password", "value": "", "type": "secret" },
       { "key": "category_id", "value": "1", "type": "default" },
       { "key": "branch_id", "value": "1", "type": "default" },
       { "key": "product_id", "value": "1", "type": "default" }

@@ -95,3 +95,4 @@ Khi test API, **bắt buộc** sinh đồng thời 2 file import trực tiếp v
 2. **`*.postman_environment.json`:**
    - Khởi tạo ngay từ lúc setup collection.
    - Biến bắt buộc: `base_url`, biến auth (`access_token` hoặc `csrf_token`/`xsrf_token`, đánh dấu `type: "secret"` cho password/token), và biến ID tài nguyên dùng chuỗi request (`product_id`, `category_id`, `order_id`...).
+   - **An toàn credential:** Không hỏi hoặc ghi mật khẩu/token thật của người dùng vào `postman-spec.json` hay `*.postman_environment.json`. Mọi biến `type: "secret"` luôn để `"value": ""` (rỗng) để người dùng tự điền trực tiếp trong Postman sau khi import.

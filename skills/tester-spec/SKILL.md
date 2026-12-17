@@ -53,6 +53,7 @@ Thiết kế bộ QA test case bám sát tài liệu đặc tả (**Document-Fir
    node "$SKILL_DIR/scripts/verifyApiPostmanSync.mjs" -s ./api-cases.json -p ./postman-spec.json
    ```
    Truyền `-t <csv|xlsx|xls>` theo yêu cầu người dùng (thêm `-r` nếu xuất `xlsx`/`xls` kèm report). Khi không truyền `-t`, script tự lấy theo đuôi `-o`, `TESTER_SPEC_DEFAULT_FORMAT`, hoặc [config.json](config.json). Nếu người dùng chỉ định tên file output, truyền đúng `-o` cho sheet và `--collection-out` / `--env-out` cho Postman.
+   - **An toàn credential:** Không bao giờ yêu cầu người dùng cung cấp mật khẩu/token thật hoặc ghi credential vào `postman-spec.json` / `.postman_environment.json`. Mọi biến `type: "secret"` (như `access_token`, `api_key`, password đăng nhập) luôn để `"value": ""` (rỗng) để người dùng tự điền trong Postman sau khi import.
 
 ## Quy trình: Đọc & Cập nhật Spec / Collection / Environment đã tạo
 
