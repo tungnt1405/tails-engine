@@ -1,10 +1,35 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { SUPPORTED_EXPORT_FORMATS } from '../constants/testCaseSheetSpecification.mjs';
+
+const SKILL_CONFIG_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../config.json'
+);
+
+function readConfiguredDefaultFormat() {
+  const envFormat = String(process.env.TESTER_SPEC_DEFAULT_FORMAT || '').trim().toLowerCase();
+  if (envFormat) {
+    return envFormat;
+  }
+  if (fs.existsSync(SKILL_CONFIG_PATH)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(SKILL_CONFIG_PATH, 'utf8'));
+      const configured = String(parsed?.defaultExportFormat || '').trim().toLowerCase();
+      if (configured) return configured;
+    } catch (error) {
+      throw new Error(`Invalid skill config "${SKILL_CONFIG_PATH}": ${error.message}`);
+    }
+  }
+  return '';
+}
 
 export function parseCommandLineArguments(rawArguments) {
   const parsedOptions = {
     inputFilePath: '',
     inputJsonString: '',
-    outputFormat: 'csv',
+    outputFormat: '',
     outputPath: '',
     withReport: false,
     showHelp: false
@@ -31,7 +56,7 @@ export function parseCommandLineArguments(rawArguments) {
       continue;
     }
 
-    if (currentFlag === '--input-json' || currentFlag === '-j') {
+    if (currentFlag === '--input-json' || argIsInputJson(currentFlag)) {
       if (nextValue === undefined) throw new Error(`Missing value for ${currentFlag}.`);
       parsedOptions.inputJsonString = nextValue;
       index += 1;
@@ -59,6 +84,10 @@ export function parseCommandLineArguments(rawArguments) {
   return parsedOptions;
 }
 
+function argIsInputJson(flag) {
+  return flag === '-j';
+}
+
 function validateParsedArguments(parsedOptions) {
   if (parsedOptions.showHelp) {
     return;
@@ -70,6 +99,23 @@ function validateParsedArguments(parsedOptions) {
 
   if (parsedOptions.inputFilePath && parsedOptions.inputJsonString) {
     throw new Error('Provide only one input source: either --input-file or --input-json.');
+  }
+
+  if (!parsedOptions.outputFormat && parsedOptions.outputPath) {
+    const extMatch = parsedOptions.outputPath.trim().toLowerCase().match(/\.(csv|xlsx|xls)$/);
+    if (extMatch) {
+      parsedOptions.outputFormat = extMatch[1];
+    }
+  }
+
+  if (!parsedOptions.outputFormat) {
+    parsedOptions.outputFormat = readConfiguredDefaultFormat();
+  }
+
+  if (!parsedOptions.outputFormat) {
+    throw new Error(
+      `Missing output format. Pass --format (-t) <${SUPPORTED_EXPORT_FORMATS.join('|')}> or set defaultExportFormat in config.json.`
+    );
   }
 
   if (!SUPPORTED_EXPORT_FORMATS.includes(parsedOptions.outputFormat)) {
@@ -84,7 +130,7 @@ export function formatCommandLineUsageText() {
     'Options:',
     '  -f, --input-file <path>   Path to JSON file containing test case specification',
     '  -j, --input-json <json>   Raw JSON string containing test case specification',
-    '  -t, --format <ext>        Output format: csv, xlsx, xls (default: csv)',
+    '  -t, --format <ext>        Output format: csv, xlsx, xls (or from -o ext / TESTER_SPEC_DEFAULT_FORMAT / config.json)',
     '  -o, --output <path>       Output file path (optional)',
     '  -r, --with-report         Include "Record of change" and "Test Report" sheets (default: off)',
     '  -h, --help                Show usage information'

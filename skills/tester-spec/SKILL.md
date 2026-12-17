@@ -35,9 +35,9 @@ Thiết kế bộ QA test case bám sát tài liệu đặc tả (**Document-Fir
    - **Biên dữ liệu & An toàn:** `< min`, `= min`, `= max`, `> max`, blank, `space-only`, `space` đầu/cuối, `copy/paste`, trùng dữ liệu, `<HTML>` / `<Script>` / emoji.
 3. **Tạo JSON & xuất file:** Dùng cấu trúc theo `"$SKILL_DIR/templates/sample-testcase-input.json"`, nhưng chỉ điền metadata có trong đặc tả/yêu cầu. Bỏ qua `executedDate`/`createDate` ở root để script tự điền ngày hiện tại `YYYY/MM/DD`; bỏ qua `testLevel`/`testEnvironment` của file mẫu nếu đặc tả không nêu — để trống, report sẽ dùng tiêu đề `Test Report`. Không tự đặt mặc định `System Test`/`Integration Test`. **Luôn xuất bằng script**, không tự viết tay CSV/XLSX:
    ```bash
-   node "$SKILL_DIR/scripts/generateTestCaseFile.mjs" -f ./cases.json -o ./out.csv
+   node "$SKILL_DIR/scripts/generateTestCaseFile.mjs" -f ./cases.json -t csv -o ./out.csv
    ```
-   Mặc định xuất `csv`; chỉ dùng `xlsx`/`xls` (kèm `-r` nếu cần `Record of change` & `Test Report`) khi được yêu cầu.
+   Truyền `-t <csv|xlsx|xls>` theo yêu cầu người dùng (kèm `-r` nếu cần `Record of change` & `Test Report` cho `xlsx`/`xls`). Nếu không truyền `-t`, script lấy theo đuôi file `-o`, biến môi trường `TESTER_SPEC_DEFAULT_FORMAT`, hoặc cấu hình `defaultExportFormat` trong [config.json](config.json) (mặc định `csv`).
 4. **Kiểm tra đầu ra:** Đảm bảo lệnh thoát mã `0` và xóa file JSON tạm nếu chỉ tạo để xuất file.
 
 ## Quy trình: Test Case API (Bắt buộc kèm Postman)
@@ -48,17 +48,35 @@ Thiết kế bộ QA test case bám sát tài liệu đặc tả (**Document-Fir
 2. **Phủ đủ 7 nhóm tối thiểu:** `FUNC-SUCCESS` (`N`), `METHOD` (`A`), `AUTH` (`A`), `HEADER` (`A`), `VALID` (`A`/`B`), `NOTFOUND`/`BIZ` (`A`), `SEC` & `SERVER` (`A`).
 3. **Xuất Sheet API, Postman & đối soát `ReqID`:** Collection PHẢI có ít nhất 2 folder theo chuẩn `00. Auth/Setup`, `01..N. <Resource> REST API`, `Security Tests` (không gom mọi request vào một folder duy nhất).
    ```bash
-   node "$SKILL_DIR/scripts/generateTestCaseFile.mjs" -f ./api-cases.json -t xlsx -r -o ./api-testcases.xlsx
+   node "$SKILL_DIR/scripts/generateTestCaseFile.mjs" -f ./api-cases.json -t csv -o ./api-testcases.csv
    node "$SKILL_DIR/scripts/generatePostmanFiles.mjs" -f ./postman-spec.json -d ./postman
    node "$SKILL_DIR/scripts/verifyApiPostmanSync.mjs" -s ./api-cases.json -p ./postman-spec.json
    ```
-   Nếu người dùng chỉ định tên file output, truyền đúng `-o` cho sheet và `--collection-out` / `--env-out` cho Postman.
+   Truyền `-t <csv|xlsx|xls>` theo yêu cầu người dùng (thêm `-r` nếu xuất `xlsx`/`xls` kèm report). Khi không truyền `-t`, script tự lấy theo đuôi `-o`, `TESTER_SPEC_DEFAULT_FORMAT`, hoặc [config.json](config.json). Nếu người dùng chỉ định tên file output, truyền đúng `-o` cho sheet và `--collection-out` / `--env-out` cho Postman.
+
+## Quy trình: Đọc & Cập nhật Spec / Collection / Environment đã tạo
+
+Khi cần sửa, thêm hoặc xóa một phần trong file JSON đã có (Test Case Spec JSON, Postman Spec JSON, `.postman_collection.json`, `.postman_environment.json`):
+
+1. **Đọc cấu trúc & lấy vị trí chính xác** (không cần đọc cả file lớn vào context):
+   ```bash
+   node "$SKILL_DIR/scripts/inspectJsonSpec.mjs" -f ./target.json
+   ```
+   Có thể lọc theo `--sheet`, `--folder`, `--section`, `--req-id`, `--key`, `--index`, hoặc thêm `--full` để lấy chi tiết item tại vị trí đó.
+2. **Kiểm tra & cập nhật theo vị trí** (agent chỉ cần tạo phần nội dung cần thêm/sửa hoặc patch JSON):
+   ```bash
+   node "$SKILL_DIR/scripts/updateJsonSpec.mjs" -f ./target.json --op update --req-id FUNC-SUCCESS-01 --data '{"expectedStatus":200}'
+   node "$SKILL_DIR/scripts/updateJsonSpec.mjs" -f ./target.json -p ./patch.json
+   ```
+   Script tự động kiểm tra hợp lệ trước và sau khi cập nhật (hỗ trợ `--dry-run` để xem trước, `--op add|update|delete`). Nếu sửa Spec JSON, chạy lại `generateTestCaseFile.mjs` hoặc `generatePostmanFiles.mjs` để đồng bộ file xuất.
 
 ## Scripts (`--help` để xem đủ cờ lệnh)
 
 - **Xuất Sheet UI/API (`csv` mặc định, `xlsx`, `xls`):** `node "$SKILL_DIR/scripts/generateTestCaseFile.mjs" -f ./cases.json -o ./out.csv` (xem cờ `-t`, `-r`, `-j` qua `--help`).
 - **Xuất Postman Collection & Environment:** `node "$SKILL_DIR/scripts/generatePostmanFiles.mjs" -f ./postman-spec.json -d ./postman` (xem `--collection-out`, `--env-out` qua `--help`).
 - **Kiểm tra đồng bộ `ReqID` API ↔ Postman:** `node "$SKILL_DIR/scripts/verifyApiPostmanSync.mjs" -s ./api-cases.json -p ./postman-spec.json` (hoặc `-c ./out.postman_collection.json`).
+- **Đọc & tóm tắt file JSON có vị trí cho agent:** `node "$SKILL_DIR/scripts/inspectJsonSpec.mjs" -f ./target.json` (hỗ trợ `--sheet`, `--folder`, `--section`, `--req-id`, `--key`, `--index`, `--full`, `--format text`).
+- **Kiểm tra & cập nhật/xóa nội dung JSON theo vị trí:** `node "$SKILL_DIR/scripts/updateJsonSpec.mjs" -f ./target.json --op <add|update|delete> ...` (hoặc `-p ./patch.json`, `--dry-run`).
 
 ## Lỗi thường gặp
 
